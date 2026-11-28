@@ -10,7 +10,7 @@ import os, sys, cv2
 
 W, H, FPS = 640, 360, 15
 
-def convert(src, dst):
+def convert(src, dst, max_seconds=None):
     cap = cv2.VideoCapture(src)
     if not cap.isOpened():
         print(f"  cannot open {src}"); return False
@@ -19,7 +19,7 @@ def convert(src, dst):
     i = written = 0
     while True:
         ok, f = cap.read()
-        if not ok:
+        if not ok or (max_seconds and i / src_fps > max_seconds):
             break
         # keep real-time speed: write a frame only when the output clock is due
         if i * FPS / src_fps >= written:

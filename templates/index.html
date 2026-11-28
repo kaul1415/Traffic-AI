@@ -15,6 +15,7 @@
   <span class="badge" id="bAmb">Ambulance override: <b>off</b></span>
   <span class="badge">Detector: <b id="bFps">-</b> FPS</span>
   <span class="badge"><b id="bClock">--:--:--</b></span>
+  <button class="badge" onclick="fetch('/reset_videos',{method:'POST'})">Reset demo clips</button>
   <button class="badge" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Fullscreen</button>
  </div></div>
 <main>
@@ -51,7 +52,8 @@
      <div class="stats"><div class="row"><span>Vehicles <b id="v{{i}}">0</b></span><span>Density <b id="sc{{i}}">0</b></span></div>
       <div class="bar"><i id="br{{i}}"></i></div><div class="chips" id="ch{{i}}"></div></div>
      <button class="sim" onclick="fetch('/simulate_ambulance/{{i}}',{method:'POST'})" title="Demo only">Simulate ambulance</button>
-    </div></div>
+    </div>
+    <div class="uprow"><label class="sim">Upload video<input type="file" accept="video/*" hidden data-lane="{{i}}" onchange="up(Number(this.dataset.lane),this)"></label><span class="note" id="us{{i}}"></span></div></div>
   {% endfor %}
   </div>
  </div>
@@ -128,6 +130,7 @@ async function fast(){
    $('v'+i).textContent=l.total;const sc=scores[i]||0;$('sc'+i).textContent=sc.toFixed(1);
    $('br'+i).style.width=Math.min(100,sc/mx*100)+'%';
    $('ch'+i).innerHTML=Object.entries(l.counts).map(([k,v])=>'<span class="chip">'+k+' '+v+'</span>').join('');
+   if(l.upload)$('us'+i).textContent=l.upload;
    $('ab'+i).textContent=l.simulated?'AMBULANCE (SIMULATED)':'AMBULANCE DETECTED';
    const lamp=$('jl'+i);if(lamp){lamp.setAttribute('fill',ph==='GREEN'?'#22c55e':ph==='ORANGE'?'#f59e0b':'#ef4444');
     $('jc'+i).textContent=l.total+' vehicles'+(l.ambulance?' + AMBULANCE':'');}
@@ -135,6 +138,9 @@ async function fast(){
  }catch(e){}
  setTimeout(fast,700);
 }
+function up(i,inp){const f=inp.files[0];if(!f)return;$('us'+i).textContent='Uploading...';
+ const fd=new FormData();fd.append('video',f);
+ fetch('/upload/'+i,{method:'POST',body:fd}).then(r=>r.json()).then(j=>{if(!j.ok)$('us'+i).textContent=j.error}).catch(()=>$('us'+i).textContent='Upload failed');inp.value=''}
 let chDen,chCls,chGreen;
 function mk(id,cfg){return new Chart($(id),cfg)}
 async function slow(){
@@ -164,10 +170,10 @@ async function slow(){
    const c=cfg, sc=(last.state||{}).scores||[];
    $('formula').innerHTML='Density score = sum of (vehicle count &times; weight). Green time = <code>'+c.min_green+' + '+c.k+' &times; score</code> seconds, kept between <code>'+c.min_green+'</code> and <code>'+c.max_green+'</code> s. Orange lasts '+c.orange+' s. A lane waiting more than '+c.max_wait+' s is served next.';
    $('ftab').innerHTML='<table><tr><th>Lane</th><th>Score now</th><th>Green time it would get</th></tr>'+[...Array(N).keys()].map(i=>{const s=sc[i]||0;return '<tr><td>Lane '+(i+1)+'</td><td>'+s.toFixed(1)+'</td><td>'+Math.max(c.min_green,Math.min(c.max_green,c.min_green+c.k*s)).toFixed(0)+' s</td></tr>'}).join('')+'</table>';
-   $('ambrule').innerHTML='An ambulance is confirmed when it is seen in <b>'+c.amb_confirm+' of the last '+c.amb_window+'</b> updates for a lane, with confidence of at least '+c.amb_conf+'. The current green is cut short through orange, the ambulance lane gets green and stays green for '+c.amb_hold+' s after the ambulance was last seen, then normal cycling resumes.';
+   $('ambrule').innerHTML='An ambulance is confirmed when it is seen in <b>'+c.amb_confirm+' of the last '+c.amb_window+'</b> updates for a lane, with confidence of at least '+c.amb_conf+', and the detector must also see it in at least <b>'+c.hist_min+' of the last '+c.hist_n+'</b> detections in the same area (this removes one-frame false alarms). The current green is cut short through orange, the ambulance lane gets green and stays green for '+c.amb_hold+' s after the ambulance was last seen, then normal cycling resumes.';
    $('pcu').innerHTML='<table><tr><th>Class</th><th>Weight</th></tr>'+Object.entries(c.pcu).map(([k,v])=>'<tr><td>'+k+'</td><td>'+v+'</td></tr>').join('')+'</table>';
    const r=c.results||{}, row=(t,o)=>o?'<tr><td>'+t+'</td><td>'+o.precision+'</td><td>'+o.recall+'</td><td>'+o.mAP50+'</td><td>'+o.mAP50_95+'</td></tr>':'<tr><td>'+t+'</td><td colspan="4" class="note">pending</td></tr>';
-   $('model').innerHTML='<p>YOLOv8n, '+c.classes.length+' classes: <code>'+c.classes.join(', ')+'</code>. Input size '+c.imgsz+' px, confidence '+c.conf+'.</p><table><tr><th>Split</th><th>Precision</th><th>Recall</th><th>mAP50</th><th>mAP50-95</th></tr>'+row('Validation',r.validation)+row('Test',r.test)+'</table><p class="note">'+((r.validation||{}).note||'')+'</p>';
+   $('model').innerHTML='<p>YOLOv8n, '+c.classes.length+' classes: <code>'+c.classes.join(', ')+'</code>. Input size '+c.imgsz+' px, confidence '+c.conf+'.</p><table><tr><th>Split</th><th>Precision</th><th>Recall</th><th>mAP50</th><th>mAP50-95</th></tr>'+row('Validation',r.validation)+row('Test',r.test)+'</table><p class="note">'+((r.validation||{}).note||'')+'</p><p class="note">'+((r.test||{}).note||'')+'</p>'+(r.test&&r.test.per_class?'<table><tr><th>Test: class</th><th>Images</th><th>Boxes</th><th>P</th><th>R</th><th>mAP50</th><th>mAP50-95</th></tr>'+r.test.per_class.map(x=>'<tr>'+x.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table>':'');
   }
  }catch(e){}
 }
