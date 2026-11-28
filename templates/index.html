@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Traffic System</title><link rel="stylesheet" href="/static_style.css"></head><body>
+<header>
+ <div><h1>Smart Traffic System</h1><small>Adaptive signal control with YOLOv8 vehicle and ambulance detection</small></div>
+ <div class="badges">
+  <span class="badge" id="bAmb">Ambulance override: <b>off</b></span>
+  <span class="badge">Detector: <b id="bFps">-</b> FPS</span>
+  <span class="badge"><b id="bClock">--:--:--</b></span>
+  <a class="badge" href="/analysis">Analysis</a>
+ </div>
+</header>
+<main><div class="grid">
+{% for i in range(n) %}
+ <div class="card" id="t{{i}}">
+  <div class="vid"><img src="/video/{{i}}" alt="Lane {{i+1}}"><span class="tag">Lane {{i+1}}</span>
+   <div class="ambbanner" id="ab{{i}}">AMBULANCE DETECTED</div></div>
+  <div class="info">
+   <div class="lamps"><span class="lamp l-r"></span><span class="lamp l-o"></span><span class="lamp l-g"></span></div>
+   <div class="timer"><div class="n" id="tm{{i}}">-</div><div class="u" id="ph{{i}}">RED</div></div>
+   <div class="stats">
+    <div class="row"><span>Vehicles <b id="v{{i}}">0</b></span><span>Density score <b id="sc{{i}}">0</b></span></div>
+    <div class="bar"><i id="br{{i}}"></i></div>
+    <div class="chips" id="ch{{i}}"></div>
+   </div>
+   <button onclick="fetch('/simulate_ambulance/{{i}}',{method:'POST'})" title="Demo only">Simulate ambulance</button>
+  </div>
+ </div>
+{% endfor %}
+</div></main>
+<footer>Live detection with a single shared model. The &ldquo;Simulate ambulance&rdquo; button is a demo aid and is marked SIMULATED when used.</footer>
+<script>
+setInterval(()=>document.getElementById('bClock').textContent=new Date().toLocaleTimeString(),1000);
+async function tick(){
+ try{
+  const d=await (await fetch('/status_api')).json(), s=d.state||{};
+  document.getElementById('bFps').textContent=d.detect_fps;
+  const b=document.getElementById('bAmb');
+  b.className='badge'+(s.override?' alert':'');
+  b.innerHTML='Ambulance override: <b>'+(s.override?'ACTIVE':'off')+'</b>';
+  const scores=s.scores||[], mx=Math.max(10,...scores);
+  d.lanes.forEach((l,i)=>{
+   const cur=s.current_lane===i, ph=cur?s.phase:'RED';
+   document.getElementById('t'+i).className='card '+ph+(l.ambulance?' amb':'');
+   document.getElementById('tm'+i).textContent=cur&&s.remaining!=null?s.remaining:'-';
+   document.getElementById('ph'+i).textContent=ph;
+   document.getElementById('v'+i).textContent=l.total;
+   const sc=scores[i]||0;
+   document.getElementById('sc'+i).textContent=sc.toFixed(1);
+   document.getElementById('br'+i).style.width=Math.min(100,sc/mx*100)+'%';
+   document.getElementById('ch'+i).innerHTML=Object.entries(l.counts).map(([k,v])=>'<span class="chip">'+k+' '+v+'</span>').join('');
+   document.getElementById('ab'+i).textContent=l.simulated?'AMBULANCE (SIMULATED)':'AMBULANCE DETECTED';
+  });
+ }catch(e){}
+ setTimeout(tick,700);
+}
+tick();
+</script></body></html>

@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analysis</title><link rel="stylesheet" href="/static_style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script></head><body>
+<header><div><h1>Cycle analysis</h1><small>Green phases logged by the signal controller</small></div>
+<div class="badges"><a class="badge" href="/">Back to dashboard</a></div></header>
+<main>
+<div class="panel"><canvas id="ch" height="90"></canvas></div>
+<div class="panel"><div id="tbl">Loading&hellip;</div></div>
+</main>
+<script>
+Chart.defaults.color='#8d9bb5';
+fetch('/cycle_log.json').then(r=>r.json()).then(log=>{
+ if(!log.length){document.getElementById('tbl').textContent='No cycles logged yet. Let the system run for a few minutes.';return;}
+ const keys=['lane','green_seconds','score','counts','ambulance_override'];
+ const fmt=(k,v)=>k==='lane'?'Lane '+(v+1):k==='green_seconds'||k==='score'?Number(v).toFixed(1):typeof v==='object'?JSON.stringify(v):v;
+ document.getElementById('tbl').innerHTML='<table><tr><th>#</th>'+keys.map(k=>'<th>'+k.replace('_',' ')+'</th>').join('')+'</tr>'+
+  log.map((e,i)=>'<tr><td>'+(i+1)+'</td>'+keys.map(k=>'<td>'+fmt(k,e[k])+'</td>').join('')+'</tr>').join('')+'</table>';
+ new Chart(document.getElementById('ch'),{type:'bar',data:{labels:log.map((e,i)=>(i+1)+' (L'+(e.lane+1)+')'),
+  datasets:[{label:'Green time (s) per cycle',data:log.map(e=>e.green_seconds),
+   backgroundColor:log.map(e=>e.ambulance_override?'#ef4444':'#38bdf8')}]},
+  options:{plugins:{subtitle:{display:true,text:'Red bars = ambulance override'}}}});
+});
+</script></body></html>

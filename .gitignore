@@ -1,0 +1,51 @@
+
+data/videos/
+users.db
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyd
+
+# Virtual environments
+.venv/
+.venv311/
+venv/
+env/
+
+# Dataset folders
+datasets/
+merged_vehicle_dataset/
+merged_vehicle_dataset_failed_2/
+merged_vehicle_dataset_failed/
+data/
+runs/
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+
+# Videos and recordings
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# Generated output
+output/
+annotated.mp4
+*.log
+
+# IDE files
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets
+.env
+.env.*
+!.env.example
