@@ -1,57 +1,177 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Smart Traffic System</title><link rel="stylesheet" href="/static_style.css"></head><body>
-<header>
- <div><h1>Smart Traffic System</h1><small>Adaptive signal control with YOLOv8 vehicle and ambulance detection</small></div>
+<title>Smart Traffic System</title><link rel="stylesheet" href="/static/style.css">
+<script src="/static/chart.umd.js"></script></head><body data-lane-count="{{ n }}">
+<aside>
+ <h1>Smart Traffic</h1><small>Adaptive signals with YOLOv8 vehicle and ambulance detection</small>
+ <div class="nav on" data-p="live">Live monitor</div>
+ <div class="nav" data-p="analytics">Analytics</div>
+ <div class="nav" data-p="events">Events &amp; ambulance</div>
+ <div class="nav" data-p="how">How it works</div>
+ <div class="sp"></div><div class="side-foot">Capstone project<br>Runs fully offline on CPU</div>
+</aside>
+<div class="wrap">
+<div class="top"><h2 id="title">Live monitor</h2>
  <div class="badges">
   <span class="badge" id="bAmb">Ambulance override: <b>off</b></span>
   <span class="badge">Detector: <b id="bFps">-</b> FPS</span>
   <span class="badge"><b id="bClock">--:--:--</b></span>
-  <a class="badge" href="/analysis">Analysis</a>
+  <button class="badge" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Fullscreen</button>
+ </div></div>
+<main>
+
+<section class="page on" id="p-live">
+ <div class="cards">
+  <div class="sc"><div class="l">Green now</div><div class="v" id="sGreen">-</div><div class="s" id="sPhase">-</div></div>
+  <div class="sc"><div class="l">Time remaining</div><div class="v"><span id="sRem">-</span> s</div><div class="s">current phase</div></div>
+  <div class="sc"><div class="l">Vehicles in view</div><div class="v" id="sTot">0</div><div class="s">all lanes, latest detection</div></div>
+  <div class="sc" id="sAmbCard"><div class="l">Ambulance</div><div class="v" id="sAmb">None</div><div class="s" id="sAmbS">no override</div></div>
  </div>
-</header>
-<main><div class="grid">
-{% for i in range(n) %}
- <div class="card" id="t{{i}}">
-  <div class="vid"><img src="/video/{{i}}" alt="Lane {{i+1}}"><span class="tag">Lane {{i+1}}</span>
-   <div class="ambbanner" id="ab{{i}}">AMBULANCE DETECTED</div></div>
-  <div class="info">
-   <div class="lamps"><span class="lamp l-r"></span><span class="lamp l-o"></span><span class="lamp l-g"></span></div>
-   <div class="timer"><div class="n" id="tm{{i}}">-</div><div class="u" id="ph{{i}}">RED</div></div>
-   <div class="stats">
-    <div class="row"><span>Vehicles <b id="v{{i}}">0</b></span><span>Density score <b id="sc{{i}}">0</b></span></div>
-    <div class="bar"><i id="br{{i}}"></i></div>
-    <div class="chips" id="ch{{i}}"></div>
-   </div>
-   <button onclick="fetch('/simulate_ambulance/{{i}}',{method:'POST'})" title="Demo only">Simulate ambulance</button>
+ <div class="two">
+  <div class="panel"><h3>Junction view</h3>
+   <svg viewBox="0 0 300 300" width="100%" role="img" aria-label="Junction with four approaches">
+    <rect x="0" y="0" width="300" height="300" rx="12" fill="#0f1830"/>
+    <rect x="115" y="0" width="70" height="300" fill="#2b3550"/><rect x="0" y="115" width="300" height="70" fill="#2b3550"/>
+    <line x1="150" y1="0" x2="150" y2="115" stroke="#8d9bb5" stroke-dasharray="6 6"/><line x1="150" y1="185" x2="150" y2="300" stroke="#8d9bb5" stroke-dasharray="6 6"/>
+    <line x1="0" y1="150" x2="115" y2="150" stroke="#8d9bb5" stroke-dasharray="6 6"/><line x1="185" y1="150" x2="300" y2="150" stroke="#8d9bb5" stroke-dasharray="6 6"/>
+    <g font-size="12" fill="#e8edf7" text-anchor="middle">
+     <circle id="jl0" cx="150" cy="95" r="11" fill="#ef4444"/><text x="150" y="40">Lane 1</text><text id="jc0" x="150" y="58" fill="#8d9bb5">0 vehicles</text>
+     <circle id="jl1" cx="205" cy="150" r="11" fill="#ef4444"/><text x="252" y="140">Lane 2</text><text id="jc1" x="252" y="158" fill="#8d9bb5">0 vehicles</text>
+     <circle id="jl2" cx="150" cy="205" r="11" fill="#ef4444"/><text x="150" y="250">Lane 3</text><text id="jc2" x="150" y="268" fill="#8d9bb5">0 vehicles</text>
+     <circle id="jl3" cx="95" cy="150" r="11" fill="#ef4444"/><text x="48" y="140">Lane 4</text><text id="jc3" x="48" y="158" fill="#8d9bb5">0 vehicles</text>
+    </g></svg>
+   <p>Only one approach is green at a time. The lamp on each arm shows its live state.</p>
+  </div>
+  <div class="grid">
+  {% for i in range(n) %}
+   <div class="card" id="t{{i}}">
+    <div class="vid"><img src="/video/{{i}}" alt="Lane {{i+1}} camera"><span class="tag">Lane {{i+1}}</span><div class="ambbanner" id="ab{{i}}">AMBULANCE DETECTED</div></div>
+    <div class="info">
+     <div class="lamps"><span class="lamp l-r"></span><span class="lamp l-o"></span><span class="lamp l-g"></span></div>
+     <div class="timer"><div class="n" id="tm{{i}}">-</div><div class="u" id="ph{{i}}">RED</div></div>
+     <div class="stats"><div class="row"><span>Vehicles <b id="v{{i}}">0</b></span><span>Density <b id="sc{{i}}">0</b></span></div>
+      <div class="bar"><i id="br{{i}}"></i></div><div class="chips" id="ch{{i}}"></div></div>
+     <button class="sim" onclick="fetch('/simulate_ambulance/{{i}}',{method:'POST'})" title="Demo only">Simulate ambulance</button>
+    </div></div>
+  {% endfor %}
   </div>
  </div>
-{% endfor %}
-</div></main>
-<footer>Live detection with a single shared model. The &ldquo;Simulate ambulance&rdquo; button is a demo aid and is marked SIMULATED when used.</footer>
+</section>
+
+<section class="page" id="p-analytics">
+ <div class="charts">
+  <div class="panel"><h3>Density score per lane (last 5 minutes)</h3><div class="cv"><canvas id="cDen"></canvas></div></div>
+  <div class="panel"><h3>Vehicle classes (latest detection)</h3><div class="cv"><canvas id="cCls"></canvas></div></div>
+ </div>
+ <div class="panel"><h3>Green time per cycle</h3><div class="cv"><canvas id="cGreen"></canvas></div><p>Red bars mark an ambulance override. Short bars are green phases cut short by the override.</p></div>
+ <div class="panel"><h3>Cycle log</h3><div id="tbl" class="note">No cycles yet.</div></div>
+</section>
+
+<section class="page" id="p-events">
+ <div class="two" style="grid-template-columns:1fr 1fr">
+  <div class="panel"><h3>System events</h3><div class="tl" id="evl"><span class="note">Waiting for events&hellip;</span></div></div>
+  <div class="panel"><h3>Ambulance detections</h3>
+   <p>Every ambulance detection is saved with a crop of the box, so each override can be checked by eye. Wrong crops are false positives.</p>
+   <div class="tl" id="acl"><span class="note">No ambulance detected yet.</span></div></div>
+ </div>
+</section>
+
+<section class="page" id="p-how">
+ <div class="panel"><h3>Pipeline</h3>
+  <div class="pipe"><div class="step"><b>1. Camera video</b><span>Four lane feeds, one frame at a time</span></div><span class="arrow">&rarr;</span>
+   <div class="step"><b>2. YOLOv8n detector</b><span>One shared model finds vehicles in all lanes</span></div><span class="arrow">&rarr;</span>
+   <div class="step"><b>3. Density score</b><span>Count &times; vehicle weight, summed per lane</span></div><span class="arrow">&rarr;</span>
+   <div class="step"><b>4. Green time</b><span>Longer green for busier lanes, within limits</span></div><span class="arrow">&rarr;</span>
+   <div class="step"><b>5. Signal control</b><span>One green at a time, ambulance gets priority</span></div></div></div>
+ <div class="two" style="grid-template-columns:1fr 1fr">
+  <div class="panel"><h3>Green-time rule (live)</h3><p id="formula">Loading&hellip;</p><div id="ftab"></div></div>
+  <div class="panel"><h3>Ambulance rule</h3><p id="ambrule">Loading&hellip;</p><h3 style="margin-top:14px">Vehicle weights (PCU)</h3><div id="pcu"></div></div>
+ </div>
+ <div class="two" style="grid-template-columns:1fr 1fr">
+  <div class="panel"><h3>Model and results</h3><div id="model">Loading&hellip;</div></div>
+  <div class="panel"><h3>Limitations</h3>
+   <p>&bull; Runs on CPU only, so each lane is analysed about once or twice a second and boxes can trail fast vehicles.</p>
+   <p>&bull; Demo clips are short and loop, so the same vehicles (and the ambulance) reappear.</p>
+   <p>&bull; Ambulance detection can confuse white box trucks. Every detection is saved for checking.</p>
+   <p>&bull; The &ldquo;Simulate ambulance&rdquo; button is a demo aid and is labelled DEMO in the event log.</p>
+   <p>&bull; Vehicle weights are approximate passenger-car-unit values.</p></div>
+ </div>
+</section>
+</main></div>
+
 <script>
-setInterval(()=>document.getElementById('bClock').textContent=new Date().toLocaleTimeString(),1000);
-async function tick(){
+const $=id=>document.getElementById(id),
+N=Number(document.body.dataset.laneCount),
+COL=['#38bdf8','#22c55e','#f59e0b','#a78bfa'];
+const titles={live:'Live monitor',analytics:'Analytics',events:'Events & ambulance',how:'How it works'};
+function show(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));
+ document.querySelectorAll('.nav').forEach(e=>e.classList.toggle('on',e.dataset.p===p));$('title').textContent=titles[p];
+ if(location.hash!=='#'+p)history.replaceState(null,'','#'+p);slow();}
+document.querySelectorAll('.nav').forEach(e=>e.onclick=()=>show(e.dataset.p));
+setInterval(()=>$('bClock').textContent=new Date().toLocaleTimeString(),1000);
+const tm=t=>new Date(t*1000).toLocaleTimeString();
+let last={}, cfg=null;
+async function fast(){
  try{
-  const d=await (await fetch('/status_api')).json(), s=d.state||{};
-  document.getElementById('bFps').textContent=d.detect_fps;
-  const b=document.getElementById('bAmb');
-  b.className='badge'+(s.override?' alert':'');
-  b.innerHTML='Ambulance override: <b>'+(s.override?'ACTIVE':'off')+'</b>';
-  const scores=s.scores||[], mx=Math.max(10,...scores);
+  const d=await (await fetch('/status_api')).json(), s=d.state||{}; last=d;
+  $('bFps').textContent=d.detect_fps;
+  const b=$('bAmb');b.className='badge'+(s.override?' alert':'');b.innerHTML='Ambulance override: <b>'+(s.override?'ACTIVE':'off')+'</b>';
+  const cur=s.current_lane, scores=s.scores||[], mx=Math.max(10,...scores);
+  $('sGreen').textContent=cur!=null?'Lane '+(cur+1):'-';$('sPhase').textContent=s.phase||'-';
+  $('sRem').textContent=s.remaining!=null?s.remaining:'-';
+  $('sTot').textContent=d.lanes.reduce((a,l)=>a+l.total,0);
+  const al=s.ambulance_lane;$('sAmb').textContent=al!=null?'Lane '+(al+1):'None';
+  $('sAmbS').textContent=s.override?'override active':'no override';$('sAmbCard').className='sc'+(s.override?' amb':'');
   d.lanes.forEach((l,i)=>{
-   const cur=s.current_lane===i, ph=cur?s.phase:'RED';
-   document.getElementById('t'+i).className='card '+ph+(l.ambulance?' amb':'');
-   document.getElementById('tm'+i).textContent=cur&&s.remaining!=null?s.remaining:'-';
-   document.getElementById('ph'+i).textContent=ph;
-   document.getElementById('v'+i).textContent=l.total;
-   const sc=scores[i]||0;
-   document.getElementById('sc'+i).textContent=sc.toFixed(1);
-   document.getElementById('br'+i).style.width=Math.min(100,sc/mx*100)+'%';
-   document.getElementById('ch'+i).innerHTML=Object.entries(l.counts).map(([k,v])=>'<span class="chip">'+k+' '+v+'</span>').join('');
-   document.getElementById('ab'+i).textContent=l.simulated?'AMBULANCE (SIMULATED)':'AMBULANCE DETECTED';
+   const isCur=cur===i, ph=isCur?s.phase:'RED';
+   $('t'+i).className='card '+ph+(l.ambulance?' amb':'');
+   $('tm'+i).textContent=isCur&&s.remaining!=null?s.remaining:'-';$('ph'+i).textContent=ph;
+   $('v'+i).textContent=l.total;const sc=scores[i]||0;$('sc'+i).textContent=sc.toFixed(1);
+   $('br'+i).style.width=Math.min(100,sc/mx*100)+'%';
+   $('ch'+i).innerHTML=Object.entries(l.counts).map(([k,v])=>'<span class="chip">'+k+' '+v+'</span>').join('');
+   $('ab'+i).textContent=l.simulated?'AMBULANCE (SIMULATED)':'AMBULANCE DETECTED';
+   const lamp=$('jl'+i);if(lamp){lamp.setAttribute('fill',ph==='GREEN'?'#22c55e':ph==='ORANGE'?'#f59e0b':'#ef4444');
+    $('jc'+i).textContent=l.total+' vehicles'+(l.ambulance?' + AMBULANCE':'');}
   });
  }catch(e){}
- setTimeout(tick,700);
+ setTimeout(fast,700);
 }
-tick();
+let chDen,chCls,chGreen;
+function mk(id,cfg){return new Chart($(id),cfg)}
+async function slow(){
+ const on=id=>$('p-'+id).classList.contains('on');
+ try{
+  if(on('analytics')){
+   const h=await (await fetch('/history.json')).json(), log=await (await fetch('/cycle_log.json')).json();
+   const labels=h.map(p=>new Date(p.t*1000).toLocaleTimeString());
+   const ds=[...Array(N).keys()].map(i=>({label:'Lane '+(i+1),data:h.map(p=>(p.scores||[])[i]||0),borderColor:COL[i],backgroundColor:COL[i],pointRadius:0,tension:.3}));
+   if(!chDen)chDen=mk('cDen',{type:'line',data:{labels,datasets:ds},options:{maintainAspectRatio:false,animation:false,scales:{x:{ticks:{maxTicksLimit:6}}}}});
+   else{chDen.data.labels=labels;chDen.data.datasets=ds;chDen.update('none');}
+   const tot={};(last.lanes||[]).forEach(l=>Object.entries(l.counts).forEach(([k,v])=>tot[k]=(tot[k]||0)+v));
+   const cd={labels:Object.keys(tot),datasets:[{data:Object.values(tot),backgroundColor:['#38bdf8','#22c55e','#f59e0b','#a78bfa','#f472b6','#94a3b8','#ef4444']}]};
+   if(!chCls)chCls=mk('cCls',{type:'doughnut',data:cd,options:{maintainAspectRatio:false,animation:false}});else{chCls.data=cd;chCls.update('none');}
+   const gd={labels:log.map((e,i)=>(i+1)+' (L'+(e.lane+1)+')'),datasets:[{label:'Green seconds',data:log.map(e=>e.green_seconds),backgroundColor:log.map(e=>e.ambulance_override?'#ef4444':'#38bdf8')}]};
+   if(!chGreen)chGreen=mk('cGreen',{type:'bar',data:gd,options:{maintainAspectRatio:false,animation:false}});else{chGreen.data=gd;chGreen.update('none');}
+   if(log.length)$('tbl').innerHTML='<table><tr><th>#</th><th>Lane</th><th>Green (s)</th><th>Density</th><th>Counts</th><th>Override</th></tr>'+
+    log.slice().reverse().slice(0,40).map((e,i)=>'<tr><td>'+(log.length-i)+'</td><td>Lane '+(e.lane+1)+'</td><td>'+e.green_seconds.toFixed(1)+'</td><td>'+e.score.toFixed(1)+'</td><td>'+JSON.stringify(e.counts)+'</td><td>'+(e.ambulance_override?'yes':'no')+'</td></tr>').join('')+'</table>';
+  }
+  if(on('events')){
+   const ev=await (await fetch('/events.json')).json(), am=await (await fetch('/ambulance_log.json')).json();
+   if(ev.length)$('evl').innerHTML=ev.map(e=>'<div class="ev '+e.kind+'"><i></i><time>'+tm(e.t)+'</time><span>'+e.text+'</span></div>').join('');
+   if(am.length)$('acl').innerHTML=am.map(a=>'<div class="ac"><img src="/ambulance_crop/'+a.file+'" alt="crop"><div><b>Lane '+a.lane+'</b> &middot; confidence '+a.conf+'<br><span class="note">'+tm(a.t)+'</span></div></div>').join('');
+  }
+  if(on('how')){
+   if(!cfg)cfg=await (await fetch('/config.json')).json();
+   const c=cfg, sc=(last.state||{}).scores||[];
+   $('formula').innerHTML='Density score = sum of (vehicle count &times; weight). Green time = <code>'+c.min_green+' + '+c.k+' &times; score</code> seconds, kept between <code>'+c.min_green+'</code> and <code>'+c.max_green+'</code> s. Orange lasts '+c.orange+' s. A lane waiting more than '+c.max_wait+' s is served next.';
+   $('ftab').innerHTML='<table><tr><th>Lane</th><th>Score now</th><th>Green time it would get</th></tr>'+[...Array(N).keys()].map(i=>{const s=sc[i]||0;return '<tr><td>Lane '+(i+1)+'</td><td>'+s.toFixed(1)+'</td><td>'+Math.max(c.min_green,Math.min(c.max_green,c.min_green+c.k*s)).toFixed(0)+' s</td></tr>'}).join('')+'</table>';
+   $('ambrule').innerHTML='An ambulance is confirmed when it is seen in <b>'+c.amb_confirm+' of the last '+c.amb_window+'</b> updates for a lane, with confidence of at least '+c.amb_conf+'. The current green is cut short through orange, the ambulance lane gets green and stays green for '+c.amb_hold+' s after the ambulance was last seen, then normal cycling resumes.';
+   $('pcu').innerHTML='<table><tr><th>Class</th><th>Weight</th></tr>'+Object.entries(c.pcu).map(([k,v])=>'<tr><td>'+k+'</td><td>'+v+'</td></tr>').join('')+'</table>';
+   const r=c.results||{}, row=(t,o)=>o?'<tr><td>'+t+'</td><td>'+o.precision+'</td><td>'+o.recall+'</td><td>'+o.mAP50+'</td><td>'+o.mAP50_95+'</td></tr>':'<tr><td>'+t+'</td><td colspan="4" class="note">pending</td></tr>';
+   $('model').innerHTML='<p>YOLOv8n, '+c.classes.length+' classes: <code>'+c.classes.join(', ')+'</code>. Input size '+c.imgsz+' px, confidence '+c.conf+'.</p><table><tr><th>Split</th><th>Precision</th><th>Recall</th><th>mAP50</th><th>mAP50-95</th></tr>'+row('Validation',r.validation)+row('Test',r.test)+'</table><p class="note">'+((r.validation||{}).note||'')+'</p>';
+  }
+ }catch(e){}
+}
+setInterval(slow,3000);
+show((location.hash||'#live').slice(1)in titles?(location.hash||'#live').slice(1):'live');
+fast();
 </script></body></html>

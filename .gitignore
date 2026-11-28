@@ -20,6 +20,7 @@ merged_vehicle_dataset_failed_2/
 merged_vehicle_dataset_failed/
 data/
 runs/
+ambulance_log/
 
 # Model weights
 *.pt
