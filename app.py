@@ -31,7 +31,7 @@ AMB_DIR = "ambulance_log"  # crops + CSV of every ambulance detection (for check
 # Results shown on the "How it works" page. Edit after your evaluation (these are VALIDATION numbers
 # copied from the training log; replace "test" with your test-split numbers when you have them).
 RESULTS = {
-    "validation": {"note": "Validation split, last logged epoch (41). Training stopped early (compute limit).",
+    "validation": {"note": "Validation split, best epoch (41 of 50). Training ran all 50 epochs.",
                    "precision": 0.905, "recall": 0.829, "mAP50": 0.884, "mAP50_95": 0.631},
     "test": {"note": "Test split: 506 images, 854 boxes, 640 px, CPU. Precision and recall are at the confidence with the best F1 (Ultralytics default).",
              "precision": 0.852, "recall": 0.821, "mAP50": 0.846, "mAP50_95": 0.607,
@@ -64,6 +64,7 @@ class Controller:
         for i in range(self.n):
             if fresh[i]:
                 self.logic.update_lane(i, counts[i], ambulance=ambulances[i], now=now)
+        self.last = self.logic.status(now)    # keeps density scores in step with the live counts
     def tick(self, now):
         """Advance the signal state machine. Called once per second."""
         self.last = self.logic.tick(now)
@@ -100,6 +101,7 @@ names = model.names
 ctrl = Controller(len(lanes))
 ctrl_lock = threading.Lock()
 detect_fps = {"v": 0.0}
+amb_enabled = {"v": True}   # demo switch: when off, the signal ignores ambulances
 history = deque(maxlen=300)   # one point per second: scores and totals per lane
 events = deque(maxlen=200)    # human-readable signal and ambulance events
 amb_records = deque(maxlen=100)
@@ -255,7 +257,7 @@ def control_loop():
             with lane.lock:
                 counts.append(dict(lane.counts))
                 sim = now < lane.sim_until
-                amb.append(lane.amb_seen or now < lane.amb_until or sim)
+                amb.append((lane.amb_seen or now < lane.amb_until or sim) and amb_enabled["v"])
                 fresh.append(lane.det_id != last_id[i] or sim)   # a simulated ambulance counts every pass
                 last_id[i] = lane.det_id
         do_tick = False
@@ -317,7 +319,7 @@ def status_api():
                         "total": sum(lane.counts.values()),
                         "ambulance": lane.amb_seen or now < lane.amb_until or now < lane.sim_until,
                         "simulated": now < lane.sim_until, "upload": lane.upload_status})
-    return jsonify({"state": st, "lanes": out, "detect_fps": round(detect_fps["v"], 1)})
+    return jsonify({"state": st, "lanes": out, "detect_fps": round(detect_fps["v"], 1), "amb_enabled": amb_enabled["v"]})
 
 @app.route("/simulate_ambulance/<int:i>", methods=["POST"])
 def simulate(i):
@@ -359,6 +361,12 @@ def upload(i):
 @app.errorhandler(413)
 def too_big(e):
     return jsonify(ok=False, error=f"File too large (max {MAX_UPLOAD_MB} MB)"), 413
+
+@app.route("/toggle_ambulance", methods=["POST"])
+def toggle_ambulance():
+    amb_enabled["v"] = not amb_enabled["v"]
+    add_event("Ambulance priority " + ("ON" if amb_enabled["v"] else "OFF (detections still shown, signal ignores them)"), "info")
+    return jsonify(ok=True, enabled=amb_enabled["v"])
 
 @app.route("/reset_videos", methods=["POST"])
 def reset_videos():

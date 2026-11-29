@@ -3,7 +3,7 @@
 Adaptive traffic-signal control with YOLOv8 vehicle detection and ambulance priority, for Indian road traffic.
 Capstone project, B.Tech CSE, J.C. Bose University of Science & Technology, YMCA, Faridabad.
 
-Author: Anmol Kaul *(edit name, guide and year before submitting)*
+Author: Anmol Kaul 
 
 ![Dashboard](docs/screenshots/live.png)
 
@@ -43,7 +43,8 @@ Inference speed: about 78 ms per image on an Intel Core i5-12450H (CPU only), ro
 **Reading these numbers honestly**
 
 - LCV has only 16 test boxes and ambulance only 46, so those rows are weak evidence.
-- Training stopped before the planned 50 epochs because of the free Colab GPU limit. *(Fill in the last completed epoch from `results.csv`.)*
+- Training ran the full 50 epochs. `best.pt` is the epoch with the best fitness (epoch 41): validation P 0.905, R 0.829, mAP50 0.884, mAP50-95 0.631 (epoch 50: 0.889, 0.854, 0.881, 0.630). Validation scores were flat from about epoch 30, and the validation box and distribution-focal losses stopped improving while the training losses kept falling, a mild sign of overfitting.
+- In the normalized test confusion matrix, about 12% of LCV boxes and 3% of car boxes were predicted as ambulance (roughly 2 of 16 LCVs and 5 of 187 cars, read from rounded values). White box-shaped vehicles are the main source of false ambulances. Figures are in `docs/figures/`.
 - The test split comes from the same datasets as training, and a duplicate-image check was not completed, so it may be easier than real footage.
 
 ### Ambulance false alarms (live test)

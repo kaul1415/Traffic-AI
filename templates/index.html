@@ -15,6 +15,7 @@
   <span class="badge" id="bAmb">Ambulance override: <b>off</b></span>
   <span class="badge">Detector: <b id="bFps">-</b> FPS</span>
   <span class="badge"><b id="bClock">--:--:--</b></span>
+  <button class="badge" id="bPri" onclick="fetch('/toggle_ambulance',{method:'POST'})">Ambulance priority: <b>ON</b></button>
   <button class="badge" onclick="fetch('/reset_videos',{method:'POST'})">Reset demo clips</button>
   <button class="badge" onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Fullscreen</button>
  </div></div>
@@ -35,10 +36,10 @@
     <line x1="150" y1="0" x2="150" y2="115" stroke="#8d9bb5" stroke-dasharray="6 6"/><line x1="150" y1="185" x2="150" y2="300" stroke="#8d9bb5" stroke-dasharray="6 6"/>
     <line x1="0" y1="150" x2="115" y2="150" stroke="#8d9bb5" stroke-dasharray="6 6"/><line x1="185" y1="150" x2="300" y2="150" stroke="#8d9bb5" stroke-dasharray="6 6"/>
     <g font-size="12" fill="#e8edf7" text-anchor="middle">
-     <circle id="jl0" cx="150" cy="95" r="11" fill="#ef4444"/><text x="150" y="40">Lane 1</text><text id="jc0" x="150" y="58" fill="#8d9bb5">0 vehicles</text>
-     <circle id="jl1" cx="205" cy="150" r="11" fill="#ef4444"/><text x="252" y="140">Lane 2</text><text id="jc1" x="252" y="158" fill="#8d9bb5">0 vehicles</text>
-     <circle id="jl2" cx="150" cy="205" r="11" fill="#ef4444"/><text x="150" y="250">Lane 3</text><text id="jc2" x="150" y="268" fill="#8d9bb5">0 vehicles</text>
-     <circle id="jl3" cx="95" cy="150" r="11" fill="#ef4444"/><text x="48" y="140">Lane 4</text><text id="jc3" x="48" y="158" fill="#8d9bb5">0 vehicles</text>
+     <circle id="jl0" cx="150" cy="95" r="11" fill="#ef4444"/><text x="225" y="45">Lane 1</text><text id="jc0" x="225" y="62" fill="#8d9bb5">0 veh</text>
+     <circle id="jl1" cx="205" cy="150" r="11" fill="#ef4444"/><text x="245" y="215">Lane 2</text><text id="jc1" x="245" y="232" fill="#8d9bb5">0 veh</text>
+     <circle id="jl2" cx="150" cy="205" r="11" fill="#ef4444"/><text x="75" y="255">Lane 3</text><text id="jc2" x="75" y="272" fill="#8d9bb5">0 veh</text>
+     <circle id="jl3" cx="95" cy="150" r="11" fill="#ef4444"/><text x="55" y="85">Lane 4</text><text id="jc3" x="55" y="102" fill="#8d9bb5">0 veh</text>
     </g></svg>
    <p>Only one approach is green at a time. The lamp on each arm shows its live state.</p>
   </div>
@@ -116,13 +117,14 @@ async function fast(){
  try{
   const d=await (await fetch('/status_api')).json(), s=d.state||{}; last=d;
   $('bFps').textContent=d.detect_fps;
+  $('bPri').innerHTML='Ambulance priority: <b>'+(d.amb_enabled?'ON':'OFF')+'</b>';
   const b=$('bAmb');b.className='badge'+(s.override?' alert':'');b.innerHTML='Ambulance override: <b>'+(s.override?'ACTIVE':'off')+'</b>';
   const cur=s.current_lane, scores=s.scores||[], mx=Math.max(10,...scores);
   $('sGreen').textContent=cur!=null?'Lane '+(cur+1):'-';$('sPhase').textContent=s.phase||'-';
   $('sRem').textContent=s.remaining!=null?s.remaining:'-';
   $('sTot').textContent=d.lanes.reduce((a,l)=>a+l.total,0);
   const al=s.ambulance_lane;$('sAmb').textContent=al!=null?'Lane '+(al+1):'None';
-  $('sAmbS').textContent=s.override?'override active':'no override';$('sAmbCard').className='sc'+(s.override?' amb':'');
+  $('sAmbS').textContent=s.override?'override active':(al!=null?'override pending':'no override');$('sAmbCard').className='sc'+(s.override?' amb':'');
   d.lanes.forEach((l,i)=>{
    const isCur=cur===i, ph=isCur?s.phase:'RED';
    $('t'+i).className='card '+ph+(l.ambulance?' amb':'');
@@ -133,7 +135,7 @@ async function fast(){
    if(l.upload)$('us'+i).textContent=l.upload;
    $('ab'+i).textContent=l.simulated?'AMBULANCE (SIMULATED)':'AMBULANCE DETECTED';
    const lamp=$('jl'+i);if(lamp){lamp.setAttribute('fill',ph==='GREEN'?'#22c55e':ph==='ORANGE'?'#f59e0b':'#ef4444');
-    $('jc'+i).textContent=l.total+' vehicles'+(l.ambulance?' + AMBULANCE':'');}
+    $('jc'+i).textContent=l.total+' veh'+(l.ambulance?' +AMB':'');}
   });
  }catch(e){}
  setTimeout(fast,700);
