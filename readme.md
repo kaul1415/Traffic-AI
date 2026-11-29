@@ -5,8 +5,6 @@ Capstone project, B.Tech CSE, J.C. Bose University of Science & Technology, YMCA
 
 Author: Anmol Kaul 
 
-![Dashboard](docs/screenshots/live.png)
-
 ## What it does
 
 A fixed-timer signal gives every lane the same green time, even when one lane is empty and another is jammed, and an ambulance waits in the queue like everyone else. This project replaces the fixed timer with a controller driven by what the cameras actually see:
